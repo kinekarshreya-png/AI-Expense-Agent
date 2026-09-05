@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>AI Expense Agent</title>
+<meta name="description" content="A local-first personal expense tracker with a natural-language agent." />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<div class="app-shell">
+
+  <header class="app-header">
+    <p class="brand">AI Expense Agent</p>
+    <p class="period" id="header-period">—</p>
+    <span class="offline-pill" id="offline-pill"><span class="dot"></span><span id="offline-pill-text">Online — local data</span></span>
+  </header>
+
+  <!-- ============================= DASHBOARD ============================= -->
+  <section class="view active" id="view-dashboard">
+
+    <div class="card total-card">
+      <div class="label">Total spent this month</div>
+      <div class="amount" id="dash-total">₹0</div>
+      <div class="sub-stats">
+        <div class="sub-stat"><div class="num" id="dash-today">₹0</div><div class="lbl">Today</div></div>
+        <div class="sub-stat"><div class="num" id="dash-week">₹0</div><div class="lbl">This week</div></div>
+        <div class="sub-stat"><div class="num" id="dash-count">0</div><div class="lbl">Transactions</div></div>
+      </div>
+    </div>
+
+    <div class="card" id="dash-pending-card" style="display:none;">
+      <div class="section-title mt-0">
+        <h3>Needs your attention</h3>
+        <button class="link-btn" data-nav="pending">Review</button>
+      </div>
+      <p class="muted" id="dash-pending-summary" style="margin:0;font-size:13.5px;"></p>
+    </div>
+
+    <div class="card">
+      <h3 class="mt-0">By category</h3>
+      <div class="category-grid" id="dash-category-grid"></div>
+    </div>
+
+    <div class="section-title">
+      <h3>Recent transactions</h3>
+      <button class="link-btn" data-nav="ledger">See all</button>
+    </div>
+    <div class="card" id="dash-recent-list"></div>
+
+    <div class="card">
+      <div class="section-title mt-0">
+        <h3>Test data</h3>
+      </div>
+      <p class="muted" style="font-size:13px;margin-top:0;">Load realistic fake transactions to try every feature, or clear them when you're done testing.</p>
+      <div class="form-actions">
+        <button class="btn secondary" id="btn-load-demo">Load Demo Transactions</button>
+        <button class="btn secondary" id="btn-clear-demo">Clear Demo Data</button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ============================= LEDGER ============================= -->
+  <section class="view" id="view-ledger">
+    <div class="section-title mt-0">
+      <h3>Ledger</h3>
+      <button class="link-btn" id="btn-open-manual">+ Add expense</button>
+    </div>
+
+    <div class="filter-bar">
+      <input type="text" id="filter-search" placeholder="Search merchant / narration" />
+      <select id="filter-category"><option value="">All categories</option></select>
+      <select id="filter-type">
+        <option value="">All types</option>
+        <option value="expense">Expense</option>
+        <option value="income">Income</option>
+      </select>
+      <select id="filter-payment">
+        <option value="">All payment methods</option>
+      </select>
+      <select id="filter-sort">
+        <option value="date_desc">Newest first</option>
+        <option value="date_asc">Oldest first</option>
+        <option value="amount_desc">Amount: high to low</option>
+        <option value="amount_asc">Amount: low to high</option>
+      </select>
+    </div>
+    <div class="filter-bar">
+      <input type="date" id="filter-date-from" title="From date" />
+      <input type="date" id="filter-date-to" title="To date" />
+      <input type="number" id="filter-amount-min" placeholder="Min ₹" style="width:80px;" />
+      <input type="number" id="filter-amount-max" placeholder="Max ₹" style="width:80px;" />
+    </div>
+
+    <div class="card" id="ledger-list"></div>
+  </section>
+
+  <!-- ============================= IMPORT SMS ============================= -->
+  <section class="view" id="view-import">
+    <div class="section-title mt-0"><h3>Import SMS</h3></div>
+    <div class="card">
+      <p class="muted" style="margin-top:0;font-size:13.5px;">
+        A browser can't read your phone's SMS inbox automatically. Paste a bank/payment SMS below to
+        simulate what the Android version will do automatically. This is a real parser — it actually
+        extracts the amount, merchant, date and time from the text you paste.
+      </p>
+      <div class="field">
+        <label for="sms-input">Paste bank SMS</label>
+        <textarea id="sms-input" placeholder="Your account has been debited for Rs.34/- at ABC Medical Store on 04/09/26 at 2:15 PM."></textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn" id="btn-process-sms">Process Transaction</button>
+        <button class="btn secondary" id="btn-fill-example">Use example</button>
+      </div>
+      <div id="sms-result"></div>
+    </div>
+
+    <div class="card">
+      <h3 class="mt-0">Try these example messages</h3>
+      <div id="sms-examples"></div>
+    </div>
+  </section>
+
+  <!-- ============================= AGENT ============================= -->
+  <section class="view" id="view-agent">
+    <div class="section-title mt-0"><h3>Ask about your expenses</h3></div>
+    <div class="chat-suggestions" id="chat-suggestions"></div>
+    <div class="chat-log" id="chat-log"></div>
+  </section>
+
+  <!-- ============================= PENDING QUEUE ============================= -->
+  <section class="view" id="view-pending">
+    <div class="section-title mt-0"><h3>Needs your attention</h3></div>
+    <p class="muted" style="font-size:13.5px;">Unknown or unclear transactions wait here until you tell the agent what they were. Once you answer, it remembers for next time.</p>
+    <div id="pending-list"></div>
+  </section>
+
+  <!-- ============================= MEMORY / SETTINGS ============================= -->
+  <section class="view" id="view-memory">
+    <div class="section-title mt-0"><h3>Merchant memory</h3></div>
+    <p class="muted" style="font-size:13.5px;">These mappings are used to auto-categorize future transactions. Edit or remove any of them.</p>
+    <div class="card" id="memory-list"></div>
+
+    <div class="section-title"><h3>Categories</h3></div>
+    <div class="card">
+      <div id="category-list" style="margin-bottom:10px;"></div>
+      <div class="form-actions">
+        <input type="text" id="new-category-input" placeholder="New category name" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);" />
+        <button class="btn secondary small" id="btn-add-category">Add</button>
+      </div>
+    </div>
+
+    <div class="section-title"><h3>About &amp; privacy</h3></div>
+    <div class="card">
+      <p style="font-size:13.5px;margin-top:0;">All transaction data lives in this browser's IndexedDB, on this device only. Nothing is uploaded anywhere by default. See the README for the full privacy and architecture notes.</p>
+      <p class="muted" style="font-size:12.5px;margin-bottom:0;">Local mode: this device only. Data will not appear on another phone unless cloud sync is explicitly enabled in a future version.</p>
+    </div>
+  </section>
+
+</div>
+
+<!-- ============================= BOTTOM NAV ============================= -->
+<nav class="bottom-nav">
+  <button data-nav="dashboard" class="active">
+    <span class="nav-icon">🏠</span><span>Home</span>
+  </button>
+  <button data-nav="ledger">
+    <span class="nav-icon">📒</span><span>Ledger</span>
+  </button>
+  <button data-nav="import">
+    <span class="nav-icon">✉️</span><span>Import</span>
+  </button>
+  <button data-nav="agent">
+    <span class="nav-icon">💬</span><span>Agent</span>
+    <span class="nav-badge" id="nav-badge-agent" style="display:none;"></span>
+  </button>
+  <button data-nav="memory">
+    <span class="nav-icon">⚙️</span><span>Memory</span>
+  </button>
+</nav>
+
+<!-- Chat input, only visible on the Agent view -->
+<div class="chat-input-row" id="chat-input-row" style="display:none;">
+  <div class="inner">
+    <input type="text" id="chat-input" placeholder="e.g. How much did I spend on food this month?" autocomplete="off" />
+    <button class="btn" id="chat-send">➤</button>
+  </div>
+</div>
+
+<!-- ============================= MANUAL ENTRY SHEET ============================= -->
+<div class="overlay" id="overlay-manual">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h3>Add expense</h3>
+      <button class="link-btn" data-close="overlay-manual">Close</button>
+    </div>
+    <div id="manual-form-errors"></div>
+    <form id="manual-form">
+      <div class="field-row">
+        <div class="field">
+          <label for="m-amount">Amount (₹)</label>
+          <input type="number" id="m-amount" min="0.01" step="0.01" required />
+        </div>
+        <div class="field">
+          <label for="m-type">Type</label>
+          <select id="m-type">
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+            <option value="refund">Refund</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="m-merchant">Merchant</label>
+        <input type="text" id="m-merchant" placeholder="e.g. ABC Medical Store" required />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="m-date">Date</label>
+          <input type="date" id="m-date" required />
+        </div>
+        <div class="field">
+          <label for="m-time">Time</label>
+          <input type="time" id="m-time" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="m-category">Category (leave blank to auto-categorize)</label>
+        <select id="m-category"><option value="">Auto-categorize</option></select>
+      </div>
+      <div class="field">
+        <label for="m-payment">Payment method</label>
+        <select id="m-payment">
+          <option value="Unknown">Unknown</option>
+          <option value="UPI">UPI</option>
+          <option value="Debit Card">Debit Card</option>
+          <option value="Credit Card">Credit Card</option>
+          <option value="Cash">Cash</option>
+          <option value="Bank Transfer">Bank Transfer</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="m-narration">Narration</label>
+        <input type="text" id="m-narration" placeholder="Optional note" />
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn block">Save transaction</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================= TRANSACTION DETAIL SHEET ============================= -->
+<div class="overlay" id="overlay-detail">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h3>Transaction details</h3>
+      <button class="link-btn" data-close="overlay-detail">Close</button>
+    </div>
+    <div id="detail-body"></div>
+  </div>
+</div>
+
+<!-- ============================= CLARIFICATION SHEET ============================= -->
+<div class="overlay" id="overlay-clarify">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h3>Quick clarification</h3>
+      <button class="link-btn" data-close="overlay-clarify">Close</button>
+    </div>
+    <div id="clarify-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/utils.js"></script>
+<script src="js/db.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/categorization.js"></script>
+<script src="js/ledger.js"></script>
+<script src="js/agent.js"></script>
+<script src="js/demoData.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
